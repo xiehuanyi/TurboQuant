@@ -27,13 +27,19 @@ Two-stage approach for unbiased inner product preservation:
 
 ## Reproduction Results
 
-### WikiText-2 Perplexity (Llama-3.1-8B-Instruct, 2048 tokens)
+### WikiText-2 Perplexity (Llama-3.1-8B-Instruct, 2048 tokens, auto-regressive)
 
 | Method | Bits/channel | PPL | Delta |
 |--------|:---:|:---:|:---:|
 | FP16 (baseline) | 16 | 5.36 | — |
 | **TurboQuant K4V4** | **4** | **5.39** | **+0.03** |
 | **TurboQuant K3V2** | **~2.5** | **5.48** | **+0.12** |
+| TurboQuant K2V2 | 2 | 5.79 | +0.43 |
+
+Key findings matching the paper:
+- **4-bit (K4V4):** virtually lossless (+0.03 PPL), consistent with paper's "absolute quality neutrality at 3.5 bits"
+- **~2.5-bit (K3V2):** marginal degradation (+0.12 PPL), consistent with paper's "marginal quality degradation at 2.5 bits"
+- **2-bit (K2V2):** noticeable but still small degradation (+0.43 PPL)
 
 ### Paper's LongBench-E Results (Llama-3.1-8B-Instruct)
 
@@ -59,15 +65,24 @@ Two-stage approach for unbiased inner product preservation:
 ### Generation Quality (Llama-3.1-8B-Instruct)
 
 ```
-Prompt: "What is the capital of France? Answer in one sentence."
+Prompt: "Explain what a transformer architecture is in 2 sentences."
 
-[FP16]:  The capital of France is Paris.
-[K4V4]:  The capital of France is Paris.
-[K4V2]:  The capital of France is Paris.
-[K3V2]:  The capital of France is Paris.
+[FP16]: A transformer architecture is a type of neural network model that uses self-attention
+        mechanisms to process sequential data, such as text or speech, by weighing the importance
+        of different input eleme...
+
+[K4V4]: A transformer architecture is a type of neural network model that uses self-attention
+        mechanisms to process sequential data, such as text or speech, by weighing the importance
+        of different input eleme...  (IDENTICAL to FP16)
+
+[K3V2]: A transformer architecture is a type of neural network model that uses self-attention
+        mechanisms to process sequential data, such as text or speech, allowing it to weigh the
+        importance of different in...  (minor rewording)
+
+[K2V2]: A transformer architecture is a type of neural network model that uses self-attention
+        mechanisms to process sequential data, such as text or speech, in a parallel and efficient
+        manner...  (coherent, different phrasing)
 ```
-
-All configurations produce identical output on this test.
 
 ## Project Structure
 

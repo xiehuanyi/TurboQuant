@@ -77,13 +77,15 @@ class TurboQuantMSE:
         safe_norms = norms.clamp(min=1e-8)
         x_unit = x_flat / safe_norms  # (N, d)
 
-        # Step 3: Rotate
-        y = x_unit @ self.rotation.T  # (N, d)
+        # Step 3: Rotate (ensure device match)
+        device = x_flat.device
+        rotation = self.rotation.to(device)
+        y = x_unit @ rotation.T  # (N, d)
 
         # Step 4: Quantize each coordinate using boundaries
-        # boundaries has shape (2^b + 1,), inner boundaries (2^b - 1,)
-        inner_bounds = self.codebook.boundaries[1:-1]  # (2^b - 1,)
+        inner_bounds = self.codebook.boundaries[1:-1].to(device)  # (2^b - 1,)
         indices = torch.bucketize(y, inner_bounds)  # (N, d), values in [0, 2^b - 1]
+        indices = indices.clamp(0, self.codebook.n_levels - 1)
 
         return QuantizedTensor(
             indices=indices.to(torch.uint8),
@@ -104,14 +106,18 @@ class TurboQuantMSE:
         norms_shape = qt.norms.shape
         output_shape = (*norms_shape[:-1], self.head_dim)
 
-        indices_flat = qt.indices.reshape(-1, self.head_dim).long()
+        device = qt.norms.device
+        indices_flat = qt.indices.reshape(-1, self.head_dim).long().to(device)
+        indices_flat = indices_flat.clamp(0, self.codebook.n_levels - 1)
         norms_flat = qt.norms.reshape(-1, 1).float()
 
         # Step 5a: Centroid lookup
-        y_hat = self.codebook.centroids[indices_flat]  # (N, d)
+        centroids = self.codebook.centroids.to(device)
+        y_hat = centroids[indices_flat]  # (N, d)
 
         # Step 5b: Inverse rotation
-        x_hat = y_hat @ self.rotation  # (N, d)
+        rotation = self.rotation.to(device)
+        x_hat = y_hat @ rotation  # (N, d)
 
         # Step 5c: Rescale
         x_hat = x_hat * norms_flat
